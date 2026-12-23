@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import io
+import re
 import sys
 import zipfile
 import zlib
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Iterator, Optional
+from typing import Collection, Iterator, Optional
 
 DATA_TYPES = ("fit", "fit.gz", "gpx", "gpx.gz", "tcx", "tcx.gz")
 
@@ -19,6 +20,10 @@ class ActivityFile:
     name: str
     data_type: str
     content: bytes
+
+    def is_inside(self, folders: Collection[str]) -> bool:
+        parents = {part.lower() for part in re.split(r"::|/", self.key)[:-1]}
+        return any(folder.lower() in parents for folder in folders)
 
 
 def data_type_for(name: str) -> Optional[str]:

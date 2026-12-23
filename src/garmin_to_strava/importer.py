@@ -6,7 +6,7 @@ import time
 from collections import Counter
 from datetime import date
 from pathlib import Path
-from typing import Callable, Iterator, Optional, Tuple
+from typing import Callable, Collection, Iterator, Optional, Tuple
 
 from .activity_files import ActivityFile, iter_activity_files
 from .activity_metadata import ActivityMetadata, read_metadata
@@ -21,7 +21,14 @@ def iter_with_metadata(root: Path) -> Iterator[Tuple[ActivityFile, ActivityMetad
         yield activity, read_metadata(activity.data_type, activity.content)
 
 
-def exclusion_reason(metadata: ActivityMetadata, before: Optional[date]) -> Optional[str]:
+def exclusion_reason(
+    activity: ActivityFile,
+    metadata: ActivityMetadata,
+    before: Optional[date],
+    exclude_folders: Collection[str] = (),
+) -> Optional[str]:
+    if activity.is_inside(exclude_folders):
+        return "excluded_folder"
     if metadata.is_activity is False:
         return "not_activity"
     if before and metadata.day and metadata.day >= before:
@@ -44,11 +51,17 @@ class Importer:
         self._poll_attempts = poll_attempts
         self._sleep = sleep
 
-    def run(self, root: Path, before: Optional[date] = None, limit: Optional[int] = None) -> Counter:
+    def run(
+        self,
+        root: Path,
+        before: Optional[date] = None,
+        limit: Optional[int] = None,
+        exclude_folders: Collection[str] = (),
+    ) -> Counter:
         counts = Counter()
         processed = 0
         for activity, metadata in iter_with_metadata(root):
-            reason = exclusion_reason(metadata, before)
+            reason = exclusion_reason(activity, metadata, before, exclude_folders)
             if reason:
                 counts[reason] += 1
                 continue

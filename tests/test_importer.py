@@ -1,3 +1,4 @@
+import zipfile
 from datetime import date
 
 import pytest
@@ -78,6 +79,17 @@ def test_filters_and_limit(setup):
     counts = importer().run(export, before=date(2020, 1, 1), limit=1)
     assert counts == {"ok": 1, "out_of_range": 1, "not_activity": 1}
     assert list(strava.uploads.values()) == ["a.fit"]
+
+
+def test_excluded_folders_are_not_uploaded(setup):
+    strava, export, importer, _ = setup
+    (export / "INREACH").mkdir()
+    (export / "INREACH" / "track.fit").write_bytes(make_fit())
+    (export / "inreach.fit").write_bytes(make_fit())
+    with zipfile.ZipFile(export / "all.zip", "w") as archive:
+        archive.writestr("INREACH/deep/track.fit", make_fit())
+    assert importer().run(export, exclude_folders=["inreach"]) == {"ok": 1, "excluded_folder": 2}
+    assert list(strava.uploads.values()) == ["inreach.fit"]
 
 
 def test_slow_upload_is_resumed_without_uploading_again(setup):

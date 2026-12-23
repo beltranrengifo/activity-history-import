@@ -119,8 +119,11 @@ Por defecto se sube **todo** y Strava descarta lo que ya tiene. Con `--before` s
 | `pending` | Strava aún la procesa | Se consulta, sin volver a subirla |
 | `error` | Ha fallado | Se reintenta |
 | `not_activity` | FIT de otro tipo (sueño, ajustes…) | No se sube |
+| `excluded_folder` | En una carpeta ignorada (`exclude_folders` en la configuración) | No se sube |
 | `out_of_range` | Fuera de `--before` | No se sube |
 | `already_done` | Terminada en otra ejecución | Se salta |
+
+Por defecto se ignora `INREACH`: son tracks y rutas de los mapas de Garmin Explore, muchas veces copias de actividades que ya están en FIT.
 
 Si no se puede leer el tipo o la fecha de un archivo, se sube igualmente y decide Strava.
 

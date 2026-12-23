@@ -45,10 +45,10 @@ def print_counts(counts: Counter) -> None:
         print(f"  {name}: {count}")
 
 
-def scan_export(root: Path, before) -> None:
+def scan_export(root: Path, before, exclude_folders) -> None:
     years, excluded = Counter(), Counter()
-    for _, metadata in iter_with_metadata(root):
-        reason = exclusion_reason(metadata, before)
+    for activity, metadata in iter_with_metadata(root):
+        reason = exclusion_reason(activity, metadata, before, exclude_folders)
         if reason:
             excluded[reason] += 1
         else:
@@ -63,12 +63,13 @@ def scan_export(root: Path, before) -> None:
 def run(args: argparse.Namespace) -> None:
     config = load_config()
     strava, upload = config["strava"], config["upload"]
+    exclude_folders = [name.strip() for name in upload["exclude_folders"].split(",") if name.strip()]
     if args.command in ("scan", "upload"):
         root = Path(args.folder).expanduser() if args.folder else resolve_path(config["paths"]["export_dir"])
         if not root.is_dir():
             raise ImportStopped(f"Export folder not found: {root}")
     if args.command == "scan":
-        scan_export(root, args.before)
+        scan_export(root, args.before, exclude_folders)
         return
 
     state = UploadState(resolve_path(config["paths"]["state_file"]))
@@ -93,7 +94,7 @@ def run(args: argparse.Namespace) -> None:
     limiter = RateLimiter(upload.getint("rate_limit_margin"))
     client = StravaClient(strava["api_url"], tokens.access_token, limiter, timeout)
     importer = Importer(client, state, upload.getfloat("poll_interval_seconds"), upload.getint("poll_attempts"))
-    counts = importer.run(root, args.before, args.limit)
+    counts = importer.run(root, args.before, args.limit, exclude_folders)
     print("Done:")
     print_counts(counts)
 
