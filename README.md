@@ -4,7 +4,7 @@ Sube a Strava las actividades antiguas de Garmin Connect que nunca se sincroniza
 
 ## ⚡ Resumen
 
-1. Pide tus datos a Garmin y descomprímelos en `~/garmin_export`.
+1. Pide tus datos a Garmin y deja el zip en `data/garmin_export`, dentro del proyecto.
 2. Crea una app en Strava y guarda sus claves en LastPass.
 3. Desde la carpeta del proyecto, ejecuta en este orden:
 
@@ -34,7 +34,7 @@ Es lo que más tarda: suelen ser unas 48 h, pero puede llegar a 30 días.
 1. Entra en <https://www.garmin.com/account/datamanagement/>. Es la web de la cuenta Garmin, no la configuración de Garmin Connect.
 2. Pulsa **Export Your Data** → **Request Data Export**.
 3. Cuando llegue el email, descarga el zip cuanto antes: el enlace caduca a los pocos días. Si caduca, repite la solicitud.
-4. Descomprímelo en `~/garmin_export`. Los zips que haya dentro no hace falta abrirlos.
+4. Déjalo en `data/garmin_export`, dentro del proyecto (crea la carpeta si no existe). No hace falta descomprimirlo, y git ignora todo `data/`.
 
 ## 2️⃣ Crear la app de Strava
 
@@ -142,6 +142,7 @@ Si no se puede leer el tipo o la fecha de un archivo, se sube igualmente y decid
 |---|---|
 | Client ID y Client Secret | LastPass; el programa no los guarda |
 | Tokens de Strava | Llavero de macOS, entrada `garmin-to-strava` |
+| Exportación de Garmin | `data/garmin_export`, no versionada |
 | Progreso | `data/upload_state.json`, no versionado |
 | Valores comunes | `config/settings.ini` |
 | Valores de este Mac | `config/local.ini`, no versionado |
@@ -160,7 +161,7 @@ Si no se puede leer el tipo o la fecha de un archivo, se sube igualmente y decid
 | Mensaje | Qué hacer |
 |---|---|
 | `no such file or directory: ./garmin-to-strava` | Entra antes en la carpeta del proyecto |
-| `Export folder not found` | Revisa `export_dir` en `config/local.ini` |
+| `Export folder not found` | Crea `data/garmin_export` y deja dentro el zip de Garmin |
 | `Could not read the LastPass entry` | Ejecuta `lpass login` y revisa el nombre de la entrada |
 | `Not logged in` | Ejecuta `./garmin-to-strava login` |
 | `Strava rejected the request` | Repite `login` y revisa la app en <https://www.strava.com/settings/api> |

@@ -9,7 +9,6 @@ config/local.ini
 
 # Personal data
 data/
-garmin_export/
 *.fit
 *.gpx
 *.tcx
