@@ -6,15 +6,13 @@ Sube a Strava las actividades antiguas de Garmin Connect que nunca se sincroniza
 
 1. Pide tus datos a Garmin y descomprímelos en `~/garmin_export`.
 2. Crea una app en Strava y guarda sus claves en LastPass.
-3. Instala el programa.
-4. Ejecuta, en este orden:
+3. Desde la carpeta del proyecto, ejecuta en este orden:
 
 ```bash
-source .venv/bin/activate         # activar el entorno (en cada terminal nueva)
-garmin-to-strava scan             # ver qué hay; no sube nada
-garmin-to-strava login            # autorizar la app; solo la primera vez
-garmin-to-strava upload --limit 1 # probar con una actividad
-garmin-to-strava upload           # subir todo; se puede cortar y relanzar
+./garmin-to-strava scan             # ver qué hay; no sube nada
+./garmin-to-strava login            # autorizar la app; solo la primera vez
+./garmin-to-strava upload --limit 1 # probar con una actividad
+./garmin-to-strava upload           # subir todo; se puede cortar y relanzar
 ```
 
 Cada paso está explicado abajo.
@@ -49,17 +47,15 @@ Es lo que más tarda: suelen ser unas 48 h, pero puede llegar a 30 días.
    - usuario: el **Client ID**
    - contraseña: el **Client Secret**
 
-## 3️⃣ Instalar
+## 3️⃣ Preparar el programa
+
+No hay que instalar nada a mano. Desde la carpeta del proyecto:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip
-pip install -e '.[dev]'
-cp config/local.example.ini config/local.ini
+./garmin-to-strava --help
 ```
 
-- Todo se instala en `.venv`, sin tocar el Python del sistema.
+- La primera vez instala lo necesario en `.venv`, sin tocar el Python del sistema, y crea `config/local.ini`.
 - En `config/local.ini` pon el nombre de la entrada de LastPass (`lastpass_entry`) y, si cambia, la carpeta de la exportación (`export_dir`).
 - Si dejas `lastpass_entry` vacío, el programa pide las credenciales por teclado cuando las necesita.
 
@@ -68,43 +64,43 @@ cp config/local.example.ini config/local.ini
 1. **Mirar qué hay**, sin conexión y sin subir nada:
 
    ```bash
-   garmin-to-strava scan
+   ./garmin-to-strava scan
    ```
 
 2. **Autorizar la app.** Abre el navegador; acepta el permiso de subir actividades:
 
    ```bash
    lpass login TU_EMAIL   # si usas LastPass
-   garmin-to-strava login
+   ./garmin-to-strava login
    ```
 
 3. **Probar con una sola actividad** y revisarla en Strava:
 
    ```bash
-   garmin-to-strava upload --limit 1
+   ./garmin-to-strava upload --limit 1
    ```
 
 4. **Subir el resto:**
 
    ```bash
-   garmin-to-strava upload
+   ./garmin-to-strava upload
    ```
 
 5. **Ver el progreso guardado**, cuando quieras:
 
    ```bash
-   garmin-to-strava status
+   ./garmin-to-strava status
    ```
 
-`scan` y `upload` usan la carpeta `export_dir` de la configuración. Para usar otra, añádela al comando: `garmin-to-strava scan ~/otra_carpeta`.
+`scan` y `upload` usan la carpeta `export_dir` de la configuración. Para usar otra, añádela al comando: `./garmin-to-strava scan ~/otra_carpeta`.
 
 ### 📅 Filtro por fecha (opcional)
 
 Por defecto se sube **todo** y Strava descarta lo que ya tiene. Con `--before` solo se suben las actividades **anteriores** a una fecha, sin incluir ese día:
 
 ```bash
-garmin-to-strava scan --before 2020-01-01     # ver cuántas serían
-garmin-to-strava upload --before 2020-01-01   # subir solo esas
+./garmin-to-strava scan --before 2020-01-01     # ver cuántas serían
+./garmin-to-strava upload --before 2020-01-01   # subir solo esas
 ```
 
 - **Cuándo usarlo:** si desde cierta fecha ya lo tienes todo en Strava. Cada duplicado gasta peticiones del límite diario.
@@ -153,7 +149,7 @@ Si no se puede leer el tipo o la fecha de un archivo, se sube igualmente y decid
 ## 🧪 Tests
 
 ```bash
-pytest
+.venv/bin/pytest
 ```
 
 - Usan archivos sintéticos y un servidor local que imita la API de Strava.
@@ -163,10 +159,10 @@ pytest
 
 | Mensaje | Qué hacer |
 |---|---|
-| `command not found: garmin-to-strava` | Activa el entorno: `source .venv/bin/activate` |
+| `no such file or directory: ./garmin-to-strava` | Entra antes en la carpeta del proyecto |
 | `Export folder not found` | Revisa `export_dir` en `config/local.ini` |
 | `Could not read the LastPass entry` | Ejecuta `lpass login` y revisa el nombre de la entrada |
-| `Not logged in` | Ejecuta `garmin-to-strava login` |
+| `Not logged in` | Ejecuta `./garmin-to-strava login` |
 | `Strava rejected the request` | Repite `login` y revisa la app en <https://www.strava.com/settings/api> |
 | `Strava daily limit reached` | Relanza el mismo comando al día siguiente |
 

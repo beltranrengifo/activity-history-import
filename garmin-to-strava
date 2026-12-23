@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Run the importer. Installs its dependencies in .venv on first use and
+# whenever pyproject.toml changes.
+set -euo pipefail
+
+project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+python="$project_dir/.venv/bin/python"
+marker="$project_dir/.venv/.installed"
+
+if [[ ! -x "$python" || ! -e "$marker" || "$project_dir/pyproject.toml" -nt "$marker" ]]; then
+  echo "Installing dependencies..." >&2
+  python3 -m venv "$project_dir/.venv"
+  "$python" -m pip install --quiet --upgrade pip
+  "$python" -m pip install --quiet --editable "${project_dir}[dev]"
+  touch "$marker"
+fi
+
+if [[ ! -e "$project_dir/config/local.ini" ]]; then
+  cp "$project_dir/config/local.example.ini" "$project_dir/config/local.ini"
+  echo "Created config/local.ini: review it before the first login." >&2
+fi
+
+exec "$python" -m garmin_to_strava "$@"

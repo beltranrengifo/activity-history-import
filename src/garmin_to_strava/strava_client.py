@@ -65,7 +65,7 @@ class StravaClient:
             if response.status_code in (401, 403):
                 raise AuthError(
                     f"Strava rejected the request (HTTP {response.status_code}). "
-                    "Run 'garmin-to-strava login' and check the app at strava.com/settings/api."
+                    "Run './garmin-to-strava login' and check the app at strava.com/settings/api."
                 )
             if response.status_code != 429:
                 return response

@@ -30,7 +30,7 @@ class TokenManager:
         if self._tokens is None:
             self._tokens = self._store.load()
         if self._tokens is None:
-            raise AuthError("Not logged in. Run 'garmin-to-strava login' first.")
+            raise AuthError("Not logged in. Run './garmin-to-strava login' first.")
         if self._tokens["expires_at"] < time.time() + REFRESH_MARGIN_SECONDS:
             self._request_tokens(
                 self._credentials(), grant_type="refresh_token", refresh_token=self._tokens["refresh_token"]
@@ -56,7 +56,7 @@ class TokenManager:
         if not response.ok:
             raise AuthError(
                 f"Strava refused the token request (HTTP {response.status_code}). "
-                "Check the credentials and run 'garmin-to-strava login'."
+                "Check the credentials and run './garmin-to-strava login'."
             )
         body = response.json()
         # Strava rotates the refresh token and invalidates the old one: store it at once.
