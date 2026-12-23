@@ -3,13 +3,22 @@
 from __future__ import annotations
 
 import time
-from typing import Callable, Mapping
+from typing import Callable, Mapping, Optional, Tuple
 
 from .errors import DailyLimitReached
 
 WINDOW_SECONDS = 900  # windows reset at :00, :15, :30 and :45
 OVERALL = "X-RateLimit"
 READ = "X-ReadRateLimit"
+
+
+def _parse_pair(value: Optional[str]) -> Optional[Tuple[int, int]]:
+    """Parse "15-minute,daily". Strava sometimes sends blank values: treat them as unknown."""
+    try:
+        window, daily = (value or "").split(",")
+        return int(window), int(daily)
+    except ValueError:
+        return None
 
 
 class RateLimiter:
@@ -26,11 +35,10 @@ class RateLimiter:
 
     def record(self, headers: Mapping[str, str]) -> None:
         for name in (OVERALL, READ):
-            limit, usage = headers.get(f"{name}-Limit"), headers.get(f"{name}-Usage")
+            limit = _parse_pair(headers.get(f"{name}-Limit"))
+            usage = _parse_pair(headers.get(f"{name}-Usage"))
             if limit and usage:
-                self._remaining[name] = tuple(
-                    int(top) - int(used) for top, used in zip(limit.split(","), usage.split(","))
-                )
+                self._remaining[name] = (limit[0] - usage[0], limit[1] - usage[1])
 
     def before_request(self, is_read: bool) -> None:
         names = [name for name in ((OVERALL, READ) if is_read else (OVERALL,)) if name in self._remaining]

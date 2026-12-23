@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import html
+import re
 from dataclasses import dataclass
 from typing import Callable, Optional
 
@@ -20,6 +22,12 @@ class UploadResult:
     upload_id: Optional[str] = None
     activity_id: Optional[int] = None
     detail: Optional[str] = None
+
+
+def _plain_text(message: str) -> str:
+    """Strava errors may contain HTML; keep the text and the activity path."""
+    message = re.sub(r"<a [^>]*href=['\"]([^'\"]*)['\"][^>]*>(.*?)</a>", r"\2 (\1)", message)
+    return html.unescape(re.sub(r"<[^>]+>", "", message))
 
 
 class StravaClient:
@@ -86,7 +94,7 @@ class StravaClient:
         error = body.get("error")
         if error:
             status = "duplicate" if "duplicate" in str(error).lower() else "error"
-            return UploadResult(status, upload_id, detail=str(error))
+            return UploadResult(status, upload_id, detail=_plain_text(str(error)))
         if not response.ok:
             detail = body.get("status") or body.get("message") or ""
             return UploadResult("error", detail=f"HTTP {response.status_code}: {detail}")

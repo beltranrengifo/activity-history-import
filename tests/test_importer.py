@@ -44,6 +44,14 @@ def test_uploads_then_skips_finished_files(setup):
     assert len(strava.requests) == sent
 
 
+def test_html_in_messages_is_cleaned(setup, capsys):
+    strava, export, importer, _ = setup
+    (export / "a.fit").write_bytes(make_fit())
+    strava.errors["a.fit"] = "a.fit duplicate of <a href='/activities/123' target='_blank'>Excursi&oacute;n</a>"
+    assert importer().run(export) == {"duplicate": 1}
+    assert "a.fit duplicate of Excursión (/activities/123)" in capsys.readouterr().out
+
+
 def test_errors_are_retried_on_next_run(setup):
     strava, export, importer, _ = setup
     (export / "a.fit").write_bytes(make_fit())
@@ -97,6 +105,15 @@ def test_short_limit_waits_for_next_window(setup):
     strava.headers = usage(read="96,100")
     assert importer().run(export) == {"ok": 1}
     assert waits == [805.0]  # from t=1000 to t=1800, plus 5s
+
+
+@pytest.mark.parametrize("blank", ["", ",", "1,", "1"])
+def test_blank_limit_headers_are_ignored(setup, blank):
+    strava, export, importer, waits = setup
+    (export / "a.fit").write_bytes(make_fit())
+    strava.headers = usage(overall=blank, read=blank)
+    assert importer().run(export) == {"ok": 1}
+    assert waits == []
 
 
 def test_429_short_window_retries(setup):
