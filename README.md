@@ -1,176 +1,167 @@
 # 🏃 Garmin → Strava
 
-Sube a Strava las actividades antiguas de Garmin Connect que nunca se sincronizaron, para que cuenten en el histórico y en los Best Efforts.
+[Español](README.es.md)
 
-## ⚡ Resumen
+Upload your old Garmin Connect activities to Strava, so they count towards your history and Best Efforts. Connecting both accounts only syncs new activities; this tool imports the rest from your Garmin data export.
 
-1. Pide tus datos a Garmin y deja el zip en `data/garmin_export`, dentro del proyecto.
-2. Crea una app en Strava y guarda sus claves en LastPass.
-3. Desde la carpeta del proyecto, ejecuta en este orden:
+- **Yours only:** it runs on your computer with your own Strava app. No server involved.
+- **Resumable:** stop it whenever you want and run it again.
+- **Careful:** it skips files that are not activities, avoids duplicates and respects Strava's rate limits.
+
+## ⚡ Quick start
+
+1. Request your Garmin data and put the zip in `data/garmin_export`.
+2. Create a Strava app.
+3. From the project folder:
 
 ```bash
-./garmin-to-strava scan             # ver qué hay; no sube nada
-./garmin-to-strava login            # autorizar la app; solo la primera vez
-./garmin-to-strava upload --limit 1 # probar con una actividad
-./garmin-to-strava upload           # subir todo; se puede cortar y relanzar
+./garmin-to-strava scan             # see what is there; uploads nothing
+./garmin-to-strava login            # authorize the app; first time only
+./garmin-to-strava upload --limit 5 # try a few activities
+./garmin-to-strava upload           # upload everything
 ```
 
-Cada paso está explicado abajo.
+Prefer not to type commands? [Use it from Claude Code](#-use-it-from-claude-code).
 
-## ✅ Requisitos
+## ✅ Requirements
 
-| Qué | Para qué |
-|---|---|
-| Python 3.9 o superior | Ejecutar el programa |
-| Exportación de datos de Garmin | Son las actividades que se suben |
-| Suscripción de Strava | Strava la exige para crear una app de su API |
-| App de Strava | Da el Client ID y el Client Secret |
-| LastPass CLI (`lpass`), opcional | Leer las credenciales sin escribirlas a mano |
+- Python 3.9 or later.
+- A Strava subscription: Strava requires one to create an API app.
+- macOS. Linux, or Windows through WSL, should work but has not been tested.
 
-## 1️⃣ Pedir los datos a Garmin
+## 1️⃣ Request your Garmin data
 
-Es lo que más tarda: suelen ser unas 48 h, pero puede llegar a 30 días.
+1. Open <https://www.garmin.com/account/datamanagement/>. This is your Garmin account site, not the Garmin Connect settings.
+2. Choose **Export Your Data** → **Request Data Export**.
+3. Wait for the email: usually about 48 hours, up to 30 days. Download the zip soon, because the link expires after a few days.
+4. Put it in `data/garmin_export` inside the project (create the folder if needed). Do not unzip it. Git ignores everything in `data/`.
 
-1. Entra en <https://www.garmin.com/account/datamanagement/>. Es la web de la cuenta Garmin, no la configuración de Garmin Connect.
-2. Pulsa **Export Your Data** → **Request Data Export**.
-3. Cuando llegue el email, descarga el zip cuanto antes: el enlace caduca a los pocos días. Si caduca, repite la solicitud.
-4. Déjalo en `data/garmin_export`, dentro del proyecto (crea la carpeta si no existe). No hace falta descomprimirlo, y git ignora todo `data/`.
+## 2️⃣ Create your Strava app
 
-## 2️⃣ Crear la app de Strava
-
-1. Entra en <https://www.strava.com/settings/api>.
-2. Rellena el formulario:
+1. Open <https://www.strava.com/settings/api>.
+2. Fill in the form:
    - **Website**: `http://localhost`
    - **Authorization Callback Domain**: `localhost`
-3. Sube un icono: Strava no enseña las credenciales sin él.
-4. Guarda las credenciales en una entrada de LastPass:
-   - usuario: el **Client ID**
-   - contraseña: el **Client Secret**
+3. Upload any square image as the icon: Strava hides the credentials until you do.
+4. You will need the **Client ID** and the **Client Secret**.
 
-## 3️⃣ Preparar el programa
+## 3️⃣ Choose where your credentials live
 
-No hay que instalar nada a mano. Desde la carpeta del proyecto:
+You do not have to configure anything: `login` asks for them once and keeps them in the system keychain. If you prefer another way, this is the order in which they are looked up:
 
-```bash
-./garmin-to-strava --help
-```
-
-- La primera vez instala lo necesario en `.venv`, sin tocar el Python del sistema, y crea `config/local.ini`.
-- En `config/local.ini` pon el nombre de la entrada de LastPass (`lastpass_entry`) y, si cambia, la carpeta de la exportación (`export_dir`).
-- Si dejas `lastpass_entry` vacío, el programa pide las credenciales por teclado cuando las necesita.
-
-## 4️⃣ Usar
-
-1. **Mirar qué hay**, sin conexión y sin subir nada:
-
-   ```bash
-   ./garmin-to-strava scan
-   ```
-
-2. **Autorizar la app.** Abre el navegador; acepta el permiso de subir actividades:
-
-   ```bash
-   lpass login TU_EMAIL   # si usas LastPass
-   ./garmin-to-strava login
-   ```
-
-3. **Probar con una sola actividad** y revisarla en Strava:
-
-   ```bash
-   ./garmin-to-strava upload --limit 1
-   ```
-
-4. **Subir el resto:**
-
-   ```bash
-   ./garmin-to-strava upload
-   ```
-
-5. **Ver el progreso guardado**, cuando quieras:
-
-   ```bash
-   ./garmin-to-strava status
-   ```
-
-`scan` y `upload` usan la carpeta `export_dir` de la configuración. Para usar otra, añádela al comando: `./garmin-to-strava scan ~/otra_carpeta`.
-
-### 📅 Filtro por fecha (opcional)
-
-Por defecto se sube **todo** y Strava descarta lo que ya tiene. Con `--before` solo se suben las actividades **anteriores** a una fecha, sin incluir ese día:
-
-```bash
-./garmin-to-strava scan --before 2020-01-01     # ver cuántas serían
-./garmin-to-strava upload --before 2020-01-01   # subir solo esas
-```
-
-- **Cuándo usarlo:** si desde cierta fecha ya lo tienes todo en Strava. Cada duplicado gasta peticiones del límite diario.
-- **Cuándo no:** si puede haber huecos posteriores a esa fecha; no se subirían.
-- Lo excluido no queda marcado: si luego quitas el filtro, se sube.
-- Las actividades sin fecha legible se suben siempre.
-
-> ⚠️ Strava no tiene sandbox: `upload` crea actividades reales en tu cuenta. Antes de la prueba, revisa en Strava la visibilidad por defecto de las actividades nuevas. Para deshacer una subida, borra la actividad en Strava.
-
-## 📋 Resultados
-
-| Resultado | Significado | Siguiente ejecución |
-|---|---|---|
-| `ok` | Subida | Se salta |
-| `duplicate` | Ya estaba en Strava | Se salta |
-| `pending` | Strava aún la procesa | Se consulta, sin volver a subirla |
-| `error` | Ha fallado | Se reintenta |
-| `not_activity` | FIT de otro tipo (sueño, ajustes…) | No se sube |
-| `excluded_folder` | En una carpeta ignorada (`exclude_folders` en la configuración) | No se sube |
-| `out_of_range` | Fuera de `--before` | No se sube |
-| `already_done` | Terminada en otra ejecución | Se salta |
-
-Por defecto se ignora `INREACH`: son tracks y rutas de los mapas de Garmin Explore, muchas veces copias de actividades que ya están en FIT.
-
-Si no se puede leer el tipo o la fecha de un archivo, se sube igualmente y decide Strava.
-
-## ⏱️ Límites de Strava
-
-| Límite por defecto | Cada 15 min | Al día |
-|---|---|---|
-| Total | 200 | 2.000 |
-| Consultas (todo menos subir) | 100 | 1.000 |
-
-- Cada archivo gasta al menos una subida y una consulta: como mucho, unos 1.000 al día.
-- Al llegar al límite de 15 minutos, el programa espera solo.
-- Al llegar al diario, se para. Se reinicia a medianoche UTC: relanza el mismo comando.
-- Puedes cortar con `Ctrl+C` cuando quieras; el progreso queda guardado.
-
-## 🔒 Dónde se guarda cada cosa
-
-| Dato | Sitio |
+| Option | How |
 |---|---|
-| Client ID y Client Secret | LastPass; el programa no los guarda |
-| Tokens de Strava | Llavero de macOS, entrada `garmin-to-strava` |
-| Exportación de Garmin | `data/garmin_export`, no versionada |
-| Progreso | `data/upload_state.json`, no versionado |
-| Valores comunes | `config/settings.ini` |
-| Valores de este Mac | `config/local.ini`, no versionado |
+| Environment variables | `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` |
+| Any password manager | `client_id_command` and `client_secret_command` in `config/local.ini` |
+| LastPass | `lastpass_entry` in `config/local.ini`: Client ID as username, Client Secret as password |
+| System keychain | Default: type them at `login` |
 
-## 🧪 Tests
+For example, with 1Password:
+
+```ini
+[credentials]
+client_id_command = op read "op://Private/Strava API/username"
+client_secret_command = op read "op://Private/Strava API/password"
+```
+
+`config/local.ini` is created on the first run and ignored by git. Never write the Client Secret itself in it.
+
+## 4️⃣ Upload
+
+> ⚠️ Strava has no sandbox: `upload` creates real activities with your default visibility, and there is no bulk undo. Check that setting in Strava and try `--limit 5` first.
+
+| Command | What it does |
+|---|---|
+| `./garmin-to-strava scan` | Counts activities per year, offline |
+| `./garmin-to-strava login` | Authorizes the app in your browser |
+| `./garmin-to-strava upload` | Uploads whatever is pending |
+| `./garmin-to-strava status` | Shows saved progress |
+| `./garmin-to-strava logout` | Forgets tokens and credentials saved in the keychain |
+
+Options for `scan` and `upload`:
+
+- `--before 2020-01-01`: only activities **before** that date. Useful if Strava already has everything since then, because each duplicate uses up requests. Without it, everything is uploaded and Strava discards duplicates.
+- `--limit 5` (`upload` only): stop after that many files.
+- A folder, if the export is somewhere else: `./garmin-to-strava scan ~/other_folder`.
+
+On macOS, keep the computer awake during a long import. The screen can turn off, but leave the lid open:
+
+```bash
+caffeinate -i ./garmin-to-strava upload
+```
+
+## 🤖 Use it from Claude Code
+
+The repo includes a skill, so you can ask in plain words instead of typing commands:
+
+1. Open [Claude Code](https://claude.com/claude-code) in the project folder.
+2. Type `/garmin-to-strava`, or just say what you want:
+
+| You say | It runs |
+|---|---|
+| `/garmin-to-strava` | A summary and the next step |
+| "What is in my Garmin export?" | `scan` |
+| "Try the first 5" | `upload --limit 5` |
+| "Upload only what is before 2020" | `upload --before 2020-01-01` |
+| "How is it going?" | `status` |
+
+- Claude is told to ask you before uploading everything, and never to ask for your Client Secret.
+- If you type your credentials by hand, run the first `./garmin-to-strava login` yourself in a terminal.
+- It has to run on your computer. It does not work in the claude.ai chat or in cloud sessions, which cannot reach your files, browser or keychain.
+
+## 📋 Results
+
+| Result | Meaning | Next run |
+|---|---|---|
+| `ok` | Uploaded | Skipped |
+| `duplicate` | Already in Strava | Skipped |
+| `pending` | Strava is still processing it | Checked again |
+| `error` | Failed | Retried |
+| `not_activity` | Sleep, settings and other device files | Not uploaded |
+| `excluded_folder` | In an ignored folder (`exclude_folders`) | Not uploaded |
+| `out_of_range` | Outside `--before` | Not uploaded |
+| `already_done` | Finished in an earlier run | Skipped |
+
+- `INREACH` is ignored by default: it holds Garmin Explore map data, often copies of real activities.
+- `The file is empty` means there is nothing to upload, usually an activity typed by hand in Garmin.
+
+## ⏱️ Rate limits
+
+| Strava default | Every 15 min | Per day |
+|---|---|---|
+| Total | 200 | 2,000 |
+| Reads (everything except uploads) | 100 | 1,000 |
+
+- Expect about 95 activities every 15 minutes, and just under 1,000 a day.
+- At the 15-minute limit it waits on its own.
+- At the daily limit it stops. Run the same command after midnight UTC.
+
+## 🆘 Troubleshooting
+
+| Message | What to do |
+|---|---|
+| `Export folder not found` | Create `data/garmin_export` and put the Garmin zip in it |
+| `No Strava app credentials found` | Run `./garmin-to-strava login` in a terminal |
+| `Could not read ...` | Unlock your password manager and check the entry name |
+| `Not logged in` | Run `./garmin-to-strava login` |
+| `Strava rejected the request` | Run `login` again and check your app at <https://www.strava.com/settings/api> |
+| Wrong credentials saved | Run `logout`, then `login` |
+| A Best Effort is missing | The GPS track may have gaps; you can edit the time in Strava |
+
+## 🔒 Your data
+
+- Activities go from your computer to Strava, and nowhere else.
+- Strava tokens are kept in the system keychain.
+- The export and the progress file stay in `data/`, ignored by git.
+
+## 🧪 Development
 
 ```bash
 .venv/bin/pytest
 ```
 
-- Usan archivos sintéticos y un servidor local que imita la API de Strava.
-- No necesitan cuenta, credenciales ni conexión.
+The tests use synthetic files and a local fake of the Strava API: no account, credentials or connection needed. What we learned about both platforms is in [docs/garmin-y-strava.md](docs/garmin-y-strava.md) (Spanish).
 
-## 🆘 Si algo falla
+## 📄 License
 
-| Mensaje | Qué hacer |
-|---|---|
-| `no such file or directory: ./garmin-to-strava` | Entra antes en la carpeta del proyecto |
-| `Export folder not found` | Crea `data/garmin_export` y deja dentro el zip de Garmin |
-| `Could not read the LastPass entry` | Ejecuta `lpass login` y revisa el nombre de la entrada |
-| `Not logged in` | Ejecuta `./garmin-to-strava login` |
-| `Strava rejected the request` | Repite `login` y revisa la app en <https://www.strava.com/settings/api> |
-| `Strava daily limit reached` | Relanza el mismo comando al día siguiente |
-
-## 🏅 Comprobar los récords
-
-1. Mira los Best Efforts en Strava cuando termine la importación.
-2. Si falta un 10k antiguo, puede que su GPS tenga saltos: el tiempo se puede editar a mano en la actividad.
+[MIT](LICENSE). Unofficial project, not affiliated with Garmin or Strava.
