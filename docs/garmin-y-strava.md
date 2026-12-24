@@ -32,3 +32,10 @@ Datos comprobados al importar un histórico real en diciembre de 2026. Garmin y 
 
 - Strava los calcula con el GPS de cada carrera y el tiempo total, no el tiempo en movimiento.
 - Si el GPS tiene saltos, puede faltar un esfuerzo. El tiempo [se puede editar a mano](https://support.strava.com/hc/en-us/articles/216917127-Troubleshooting-Best-Efforts).
+
+## Nombres y condiciones
+
+- La [política de la API de Strava](https://www.strava.com/legal/api_policy) (4.1) prohíbe usar su marca como nombre de una app o parte de él. Mencionarla en una descripción sí se puede.
+- Las [guías de marca de Garmin](https://developer.garmin.com/brand-guidelines/overview/), pensadas para quien usa su API, ponen como ejemplo no aceptable «Garmin speed model».
+- Strava (5.3) prohíbe usar los datos de su API con aplicaciones de IA. Por eso la skill solo trabaja con la exportación de Garmin.
+- Los datos de Strava no se pueden tener en caché más de 7 días (6.2). Por eso el progreso guarda solo el resultado de cada archivo.

@@ -1,4 +1,11 @@
-# 🏃 Garmin → Strava
+# 🏃 Activity History Import
+
+[![CI](https://github.com/beltranrengifo/activity-history-import/actions/workflows/ci.yml/badge.svg)](https://github.com/beltranrengifo/activity-history-import/actions/workflows/ci.yml)
+[![Tests](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/beltranrengifo/activity-history-import/badges/tests.json)](https://github.com/beltranrengifo/activity-history-import/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/beltranrengifo/activity-history-import/badges/coverage.json)](https://github.com/beltranrengifo/activity-history-import/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/beltranrengifo/activity-history-import)](https://github.com/beltranrengifo/activity-history-import/releases)
+[![Python](https://img.shields.io/badge/python-3.9%2B-blue)](pyproject.toml)
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [English](README.md)
 
@@ -8,26 +15,28 @@ Sube a Strava tus actividades antiguas de Garmin Connect, para que cuenten en tu
 - **Se puede reanudar:** córtalo cuando quieras y vuelve a lanzarlo.
 - **Cuidadoso:** descarta lo que no son actividades, evita duplicados y respeta los límites de Strava.
 
-## ⚡ Resumen
-
-1. Pide tus datos a Garmin y deja el zip en `data/garmin_export`.
-2. Crea una app en Strava.
-3. Desde la carpeta del proyecto:
+## ⚡ Empezar
 
 ```bash
-./garmin-to-strava scan             # ver qué hay; no sube nada
-./garmin-to-strava login            # autorizar la app; solo la primera vez
-./garmin-to-strava upload --limit 5 # probar con unas pocas
-./garmin-to-strava upload           # subir todo
+git clone https://github.com/beltranrengifo/activity-history-import.git
+cd activity-history-import
+./activity-history-import setup
 ```
 
-¿Prefieres no escribir comandos? [Úsalo desde Claude Code](#-usarlo-desde-claude-code).
+`setup` te guía paso a paso (en inglés):
+
+1. Abre la página de Garmin para pedir tus datos, o añade el zip si ya lo tienes.
+2. Te ayuda a crear tu app de Strava y la autoriza.
+3. Sube 5 actividades de prueba y, si te convence el resultado, las demás.
+
+Instala lo que necesita dentro de la carpeta del proyecto, pregunta antes de subir nada y puedes cortarlo y volver a lanzarlo cuando quieras. Los pasos de abajo explican cada parte, por si prefieres hacerlo a mano.
 
 ## ✅ Requisitos
 
 - Python 3.9 o superior.
 - Suscripción de Strava: la exige para crear una app de su API.
-- macOS. En Linux, o en Windows con WSL, debería funcionar, pero no está probado.
+- macOS o Linux. En Windows debería funcionar con WSL, pero no está probado.
+- En Linux hace falta un llavero, como GNOME Keyring, para guardar los tokens.
 
 ## 1️⃣ Pedir los datos a Garmin
 
@@ -72,42 +81,30 @@ client_secret_command = op read "op://Private/Strava API/password"
 
 | Comando | Qué hace |
 |---|---|
-| `./garmin-to-strava scan` | Cuenta las actividades por año, sin conexión |
-| `./garmin-to-strava login` | Autoriza la app en el navegador |
-| `./garmin-to-strava upload` | Sube lo que falte |
-| `./garmin-to-strava status` | Enseña el progreso guardado |
-| `./garmin-to-strava logout` | Borra del llavero los tokens y las credenciales |
+| `./activity-history-import setup` | Te guía por todo el proceso |
+| `./activity-history-import scan` | Cuenta las actividades por año, sin conexión |
+| `./activity-history-import login` | Autoriza la app en el navegador |
+| `./activity-history-import upload` | Sube lo que falte |
+| `./activity-history-import status` | Enseña el progreso guardado |
+| `./activity-history-import logout` | Borra del llavero los tokens y las credenciales |
 
 Opciones de `scan` y `upload`:
 
 - `--before 2020-01-01`: solo actividades **anteriores** a esa fecha. Útil si desde entonces ya lo tienes todo en Strava, porque cada duplicado gasta peticiones. Sin esta opción se sube todo y Strava descarta los duplicados.
 - `--limit 5` (solo `upload`): se para tras ese número de archivos.
-- Una carpeta, si la exportación está en otro sitio: `./garmin-to-strava scan ~/otra_carpeta`.
+- Una carpeta, si la exportación está en otro sitio: `./activity-history-import scan ~/otra_carpeta`.
 
-En macOS, evita que el ordenador se duerma en una importación larga. La pantalla puede apagarse, pero no cierres la tapa:
+En macOS, el ordenador no se duerme durante la importación. La pantalla puede apagarse, pero no cierres la tapa.
 
-```bash
-caffeinate -i ./garmin-to-strava upload
-```
+## 🤖 Preguntar a Claude Code
 
-## 🤖 Usarlo desde Claude Code
+El repo incluye una skill opcional que te ayuda con tus palabras. Abre [Claude Code](https://claude.com/claude-code) en la carpeta del proyecto y escribe `/activity-history-import`, o pregunta:
 
-El repo incluye una skill, así que puedes pedir las cosas con tus palabras en vez de escribir comandos:
+- «¿Qué hay en mi exportación de Garmin?»
+- «Solo quiero lo anterior a 2020»
+- «¿Qué significa este error?»
 
-1. Abre [Claude Code](https://claude.com/claude-code) en la carpeta del proyecto.
-2. Escribe `/garmin-to-strava`, o di directamente lo que quieres:
-
-| Tú dices | Ejecuta |
-|---|---|
-| `/garmin-to-strava` | Un resumen y el siguiente paso |
-| «¿Qué hay en mi exportación de Garmin?» | `scan` |
-| «Prueba con las 5 primeras» | `upload --limit 5` |
-| «Sube solo lo anterior a 2020» | `upload --before 2020-01-01` |
-| «¿Cómo va?» | `status` |
-
-- Claude tiene instrucciones de preguntarte antes de subirlo todo y de no pedirte nunca el Client Secret.
-- Si escribes las credenciales a mano, haz tú el primer `./garmin-to-strava login` en una terminal.
-- Tiene que ejecutarse en tu ordenador. No funciona en el chat de claude.ai ni en sesiones en la nube, que no llegan a tus archivos, tu navegador ni tu llavero.
+Analiza tu exportación, que no sale de tu ordenador salvo el resumen que lee Claude, y te da el comando exacto. **El login y la subida los lanzas tú en una terminal**: la política de la API de Strava prohíbe usar sus datos con aplicaciones de IA, así que la skill tiene instrucciones de no tocarlos.
 
 ## 📋 Resultados
 
@@ -141,10 +138,11 @@ El repo incluye una skill, así que puedes pedir las cosas con tus palabras en v
 | Mensaje | Qué hacer |
 |---|---|
 | `Export folder not found` | Crea `data/garmin_export` y deja dentro el zip de Garmin |
-| `No Strava app credentials found` | Ejecuta `./garmin-to-strava login` en una terminal |
+| `No Strava app credentials found` | Ejecuta `./activity-history-import login` en una terminal |
 | `Could not read ...` | Desbloquea tu gestor de contraseñas y revisa el nombre de la entrada |
-| `Not logged in` | Ejecuta `./garmin-to-strava login` |
+| `Not logged in` | Ejecuta `./activity-history-import login` |
 | `Strava rejected the request` | Repite `login` y revisa tu app en <https://www.strava.com/settings/api> |
+| `The system keychain is not available` | Desbloquéalo o, en Linux, instala uno como GNOME Keyring |
 | Credenciales mal guardadas | Ejecuta `logout` y después `login` |
 | Falta un Best Effort | Puede que el GPS tenga saltos; el tiempo se puede editar en Strava |
 
@@ -152,16 +150,20 @@ El repo incluye una skill, así que puedes pedir las cosas con tus palabras en v
 
 - Las actividades van de tu ordenador a Strava, y a ningún otro sitio.
 - Los tokens de Strava se guardan en el llavero del sistema.
+- De lo que contesta Strava solo se guarda el resultado de cada archivo, para poder reanudar.
 - La exportación y el progreso se quedan en `data/`, que git ignora.
+
+## ⚖️ Aspectos legales
+
+- Proyecto no oficial, sin relación con Garmin ni con Strava, que tampoco lo avalan ni patrocinan. Sus nombres son marcas de sus dueños y aquí solo se usan para describir qué hace la herramienta.
+- Usas tu propia app de Strava, así que aceptas el [acuerdo de su API](https://www.strava.com/legal/api) y su [política](https://www.strava.com/legal/api_policy). No compartas nunca tu Client Secret ni pongas la palabra Strava en el nombre de tu app.
+- Sube solo tus propias actividades.
+- Esto no es asesoramiento legal.
 
 ## 🧪 Desarrollo
 
-```bash
-.venv/bin/pytest
-```
-
-Los tests usan archivos sintéticos y un servidor local que imita la API de Strava: no hacen falta cuenta, credenciales ni conexión. Lo que hemos aprendido de las dos plataformas está en [docs/garmin-y-strava.md](docs/garmin-y-strava.md).
+Mira [CONTRIBUTING.md](CONTRIBUTING.md) y el [historial de cambios](CHANGELOG.md), ambos en inglés. Lo que hemos aprendido de las dos plataformas está en [docs/garmin-y-strava.md](docs/garmin-y-strava.md).
 
 ## 📄 Licencia
 
-[MIT](LICENSE). Proyecto no oficial, sin relación con Garmin ni con Strava.
+[MIT](LICENSE)
