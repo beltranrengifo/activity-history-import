@@ -1,4 +1,4 @@
-"""Command line: scan, login, upload and status."""
+"""Upload a Garmin Connect data export to Strava."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from datetime import date
 from pathlib import Path
 
 from .config import load_config, resolve_path
-from .credentials import KeychainTokenStore, get_client_credentials
+from .credentials import CREDENTIALS_ACCOUNT, TOKENS_ACCOUNT, AppCredentials, KeychainStore
 from .errors import ImportStopped
 from .importer import Importer, exclusion_reason, iter_with_metadata
 from .oauth import TokenManager
@@ -36,6 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
                              help="only activities before this date")
     upload.add_argument("--limit", type=positive_int, help="stop after this many files")
     commands.add_parser("login", help="authorize the Strava app")
+    commands.add_parser("logout", help="forget the tokens and credentials saved in the keychain")
     commands.add_parser("status", help="show saved progress")
     return parser
 
@@ -78,16 +79,27 @@ def run(args: argparse.Namespace) -> None:
         print_counts(state.counts())
         return
 
+    service = config["credentials"]["keychain_service"]
+    token_store = KeychainStore(service, TOKENS_ACCOUNT)
+    credentials_store = KeychainStore(service, CREDENTIALS_ACCOUNT)
+    if args.command == "logout":
+        token_store.delete()
+        credentials_store.delete()
+        print("Removed from the keychain. To revoke the app itself: https://www.strava.com/settings/apps")
+        return
+
+    credentials = AppCredentials(config["credentials"], credentials_store)
     timeout = strava.getfloat("request_timeout_seconds")
     tokens = TokenManager(
-        KeychainTokenStore(config["credentials"]["keychain_service"]),
+        token_store,
         strava["token_url"],
-        lambda: get_client_credentials(config["credentials"]["lastpass_entry"]),
+        credentials.get,
         timeout,
     )
     if args.command == "login":
         tokens.login(strava["authorize_url"], strava["scope"], strava.getint("callback_port"),
                      strava.getfloat("login_timeout_seconds"))
+        credentials.remember()
         print("Logged in.")
         return
 

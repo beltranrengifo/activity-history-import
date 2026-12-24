@@ -7,6 +7,7 @@ import pytest
 import requests
 
 from garmin_to_strava import credentials
+from garmin_to_strava.credentials import AppCredentials
 from garmin_to_strava.errors import AuthError
 from garmin_to_strava.oauth import TokenManager
 
@@ -76,10 +77,59 @@ def test_login_rejected(strava, answer):
     assert store.tokens is None
 
 
-def test_credentials_from_lastpass(monkeypatch):
+@pytest.fixture
+def no_environment(monkeypatch):
     monkeypatch.delenv("STRAVA_CLIENT_ID", raising=False)
     monkeypatch.delenv("STRAVA_CLIENT_SECRET", raising=False)
+
+
+def app_credentials(store=None, **settings):
+    defaults = {"client_id_command": "", "client_secret_command": "", "lastpass_entry": ""}
+    return AppCredentials({**defaults, **settings}, store or MemoryStore())
+
+
+def test_environment_wins(monkeypatch):
+    monkeypatch.setenv("STRAVA_CLIENT_ID", "env-id")
+    monkeypatch.setenv("STRAVA_CLIENT_SECRET", "env-secret")
+    assert app_credentials(lastpass_entry="unused").get() == ("env-id", "env-secret")
+
+
+def test_credentials_from_commands(no_environment):
+    found = app_credentials(client_id_command="echo 123", client_secret_command="echo 'my secret'")
+    assert found.get() == ("123", "my secret")
+
+
+def test_only_one_command_is_an_error(no_environment):
+    with pytest.raises(AuthError, match="both"):
+        app_credentials(client_id_command="echo 123").get()
+
+
+@pytest.mark.parametrize("command", ["false", "true", "command-that-does-not-exist"])
+def test_failing_command_is_reported(no_environment, command):
+    with pytest.raises(AuthError, match="client_id_command"):
+        app_credentials(client_id_command=command, client_secret_command="echo x").get()
+
+
+def test_credentials_from_lastpass(no_environment, monkeypatch):
     values = {"--username": "123\n", "--password": "secret\n"}
     monkeypatch.setattr(credentials.subprocess, "run",
                         lambda command, **_: subprocess.CompletedProcess(command, 0, stdout=values[command[2]]))
-    assert credentials.get_client_credentials("Strava API") == ("123", "secret")
+    assert app_credentials(lastpass_entry="Strava API").get() == ("123", "secret")
+
+
+def test_typed_credentials_are_remembered(no_environment, monkeypatch):
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
+    monkeypatch.setattr("builtins.input", lambda _: "123")
+    monkeypatch.setattr(credentials.getpass, "getpass", lambda _: "secret")
+    store = MemoryStore()
+    typed = app_credentials(store)
+    assert typed.get() == ("123", "secret")
+    assert store.tokens is None  # only kept once the login works
+    typed.remember()
+    assert app_credentials(store).get() == ("123", "secret")
+
+
+def test_without_a_terminal_it_explains_what_to_do(no_environment, monkeypatch):
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False, raising=False)
+    with pytest.raises(AuthError, match="own terminal"):
+        app_credentials().get()
