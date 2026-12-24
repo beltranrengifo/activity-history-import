@@ -1,14 +1,15 @@
+import json
 import zipfile
 from datetime import date
 
 import pytest
 from conftest import make_fit
 
-from garmin_to_strava.errors import AuthError, DailyLimitReached, ImportStopped
-from garmin_to_strava.importer import Importer
-from garmin_to_strava.rate_limits import RateLimiter
-from garmin_to_strava.strava_client import StravaClient
-from garmin_to_strava.upload_state import UploadState
+from activity_history_import.errors import AuthError, DailyLimitReached, ImportStopped
+from activity_history_import.importer import Importer
+from activity_history_import.rate_limits import RateLimiter
+from activity_history_import.strava_client import StravaClient, UploadResult
+from activity_history_import.upload_state import UploadState
 
 LIMITS = {"X-RateLimit-Limit": "200,2000", "X-ReadRateLimit-Limit": "100,1000"}
 
@@ -26,7 +27,9 @@ def setup(strava, tmp_path):
     def importer(poll_attempts=3):
         limiter = RateLimiter(5, sleep=waits.append, clock=lambda: 1000.0)
         client = StravaClient(strava.url, lambda: "token", limiter, timeout=5)
-        return Importer(client, UploadState(tmp_path / "data" / "state.json"), 0, poll_attempts, sleep=lambda _: None)
+        return Importer(
+            client, UploadState(tmp_path / "data" / "state.json"), 0, poll_attempts, sleep=lambda _: None
+        )
 
     return strava, export, importer, waits
 
@@ -48,7 +51,9 @@ def test_uploads_then_skips_finished_files(setup):
 def test_html_in_messages_is_cleaned(setup, capsys):
     strava, export, importer, _ = setup
     (export / "a.fit").write_bytes(make_fit())
-    strava.errors["a.fit"] = "a.fit duplicate of <a href='/activities/123' target='_blank'>Excursi&oacute;n</a>"
+    strava.errors["a.fit"] = (
+        "a.fit duplicate of <a href='/activities/123' target='_blank'>Excursi&oacute;n</a>"
+    )
     assert importer().run(export) == {"duplicate": 1}
     assert "a.fit duplicate of Excursión (/activities/123)" in capsys.readouterr().out
 
@@ -161,3 +166,30 @@ def test_network_failure_stops_the_import(setup, tmp_path):
     client = StravaClient("http://127.0.0.1:1", lambda: "token", RateLimiter(5), timeout=1)
     with pytest.raises(ImportStopped):
         Importer(client, UploadState(tmp_path / "s.json"), 0, 1).run(export)
+
+
+def test_state_keeps_only_what_resuming_needs(tmp_path):
+    path = tmp_path / "state.json"
+    path.write_text(json.dumps({"old": {"status": "ok", "upload_id": "1", "activity_id": 5, "detail": None}}))
+    state = UploadState(path)
+    state.save("new", UploadResult("pending", upload_id="2"))
+    assert json.loads(path.read_text()) == {
+        "old": {"status": "ok"},
+        "new": {"status": "pending", "upload_id": "2"},
+    }
+
+
+@pytest.mark.parametrize("body", [[], {"status": "The created activity has been deleted."}])
+def test_unexpected_responses_are_errors(setup, body):
+    strava, export, importer, _ = setup
+    (export / "a.fit").write_bytes(make_fit())
+    strava.replies.append((201, {}, body))
+    assert importer().run(export) == {"error": 1}
+
+
+def test_repeated_429_stops(setup):
+    strava, export, importer, _ = setup
+    (export / "a.fit").write_bytes(make_fit())
+    strava.replies += [(429, {}, {})] * 3
+    with pytest.raises(ImportStopped, match="429"):
+        importer().run(export)

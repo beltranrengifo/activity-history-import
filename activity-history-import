@@ -11,13 +11,13 @@ if [[ ! -x "$python" || ! -e "$marker" || "$project_dir/pyproject.toml" -nt "$ma
   echo "Installing dependencies..." >&2
   python3 -m venv "$project_dir/.venv"
   "$python" -m pip install --quiet --upgrade pip
-  "$python" -m pip install --quiet --editable "${project_dir}[dev]"
+  "$python" -m pip install --quiet --editable "$project_dir"
   touch "$marker"
 fi
 
 if [[ ! -e "$project_dir/config/local.ini" ]]; then
   cp "$project_dir/config/local.example.ini" "$project_dir/config/local.ini"
-  echo "Created config/local.ini: review it before the first login." >&2
+  echo "Created config/local.ini for the settings of this computer." >&2
 fi
 
-exec "$python" -m garmin_to_strava "$@"
+exec "$python" -m activity_history_import "$@"

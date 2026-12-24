@@ -5,11 +5,15 @@ import struct
 import threading
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlparse
 
+import keyring
 import pytest
+import requests
+from keyring.backend import KeyringBackend
+from keyring.errors import PasswordDeleteError
 
-from garmin_to_strava.activity_metadata import FIT_EPOCH
+from activity_history_import.activity_metadata import FIT_EPOCH
 
 
 def make_fit(day="2019-05-12", file_type=4, order="<"):
@@ -41,8 +45,15 @@ class FakeStrava:
                     form = {name: values[0] for name, values in parse_qs(body.decode()).items()}
                     fake.token_forms.append(form)
                     number = len(fake.token_forms)
-                    self.reply(200, {}, {"access_token": f"access-{number}", "refresh_token": f"refresh-{number}",
-                                         "expires_at": 4102444800})
+                    self.reply(
+                        200,
+                        {},
+                        {
+                            "access_token": f"access-{number}",
+                            "refresh_token": f"refresh-{number}",
+                            "expires_at": 4102444800,
+                        },
+                    )
                     return
                 fake.bodies.append(body)
                 self.handle_api(lambda: fake.create(body))
@@ -77,17 +88,73 @@ class FakeStrava:
         name = body.split(b'filename="')[1].split(b'"')[0].decode()
         upload_id = str(len(self.uploads) + 1)
         self.uploads[upload_id] = name
-        return {"id": int(upload_id), "id_str": upload_id, "error": None, "activity_id": None,
-                "status": "Your activity is still being processed."}
+        return {
+            "id": int(upload_id),
+            "id_str": upload_id,
+            "error": None,
+            "activity_id": None,
+            "status": "Your activity is still being processed.",
+        }
 
     def poll(self, upload_id):
         error = self.errors.get(self.uploads[upload_id])
-        return {"id": int(upload_id), "id_str": upload_id, "error": error,
-                "activity_id": None if error else 1000 + int(upload_id),
-                "status": "There was an error processing your activity." if error else "Your activity is ready."}
+        return {
+            "id": int(upload_id),
+            "id_str": upload_id,
+            "error": error,
+            "activity_id": None if error else 1000 + int(upload_id),
+            "status": "There was an error processing your activity." if error else "Your activity is ready.",
+        }
 
     def methods(self):
         return [request[0] for request in self.requests]
+
+
+class MemoryKeyring(KeyringBackend):
+    priority = 1
+
+    def __init__(self):
+        super().__init__()
+        self.values = {}
+
+    def get_password(self, service, username):
+        return self.values.get((service, username))
+
+    def set_password(self, service, username, password):
+        self.values[service, username] = password
+
+    def delete_password(self, service, username):
+        if (service, username) not in self.values:
+            raise PasswordDeleteError
+        del self.values[service, username]
+
+
+@pytest.fixture(autouse=True)
+def isolated_secrets(monkeypatch):
+    """Tests never touch the real keychain or the user's credentials."""
+    monkeypatch.delenv("STRAVA_CLIENT_ID", raising=False)
+    monkeypatch.delenv("STRAVA_CLIENT_SECRET", raising=False)
+    previous = keyring.get_keyring()
+    memory = MemoryKeyring()
+    keyring.set_keyring(memory)
+    yield memory
+    keyring.set_keyring(previous)
+
+
+def browser(**answer):
+    """Simulate the user answering in the browser, with a favicon request first."""
+
+    def open_url(url):
+        params = {name: values[0] for name, values in parse_qs(urlparse(url).query).items()}
+        callback = params["redirect_uri"]
+
+        def visit():
+            requests.get(callback.replace("/callback", "/favicon.ico"), timeout=5)
+            requests.get(callback, params={"state": params["state"], **answer}, timeout=5)
+
+        threading.Thread(target=visit, daemon=True).start()
+
+    return open_url
 
 
 @pytest.fixture

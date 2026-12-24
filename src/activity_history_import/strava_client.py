@@ -5,7 +5,7 @@ from __future__ import annotations
 import html
 import re
 from dataclasses import dataclass
-from typing import Callable, Optional
+from typing import Callable
 
 import requests
 
@@ -19,9 +19,9 @@ MAX_THROTTLED_ATTEMPTS = 3
 @dataclass(frozen=True)
 class UploadResult:
     status: str  # ok | duplicate | pending | error
-    upload_id: Optional[str] = None
-    activity_id: Optional[int] = None
-    detail: Optional[str] = None
+    upload_id: str | None = None
+    activity_id: int | None = None
+    detail: str | None = None
 
 
 def _plain_text(message: str) -> str:
@@ -73,7 +73,7 @@ class StravaClient:
             if response.status_code in (401, 403):
                 raise AuthError(
                     f"Strava rejected the request (HTTP {response.status_code}). "
-                    "Run './garmin-to-strava login' and check the app at strava.com/settings/api."
+                    "Run './activity-history-import login' and check the app at strava.com/settings/api."
                 )
             if response.status_code != 429:
                 return response

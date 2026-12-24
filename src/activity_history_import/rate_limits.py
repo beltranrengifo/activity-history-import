@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import time
-from typing import Callable, Mapping, Optional, Tuple
+from collections.abc import Mapping
+from typing import Callable
 
 from .errors import DailyLimitReached
 
@@ -12,7 +13,7 @@ OVERALL = "X-RateLimit"
 READ = "X-ReadRateLimit"
 
 
-def _parse_pair(value: Optional[str]) -> Optional[Tuple[int, int]]:
+def _parse_pair(value: str | None) -> tuple[int, int] | None:
     """Parse "15-minute,daily". Strava sometimes sends blank values: treat them as unknown."""
     try:
         window, daily = (value or "").split(",")

@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import time
 from collections import Counter
+from collections.abc import Collection, Iterator
 from datetime import date
 from pathlib import Path
-from typing import Callable, Collection, Iterator, Optional, Tuple
+from typing import Callable
 
 from .activity_files import ActivityFile, iter_activity_files
 from .activity_metadata import ActivityMetadata, read_metadata
@@ -16,7 +17,7 @@ from .upload_state import UploadState
 FINISHED = ("ok", "duplicate")
 
 
-def iter_with_metadata(root: Path) -> Iterator[Tuple[ActivityFile, ActivityMetadata]]:
+def iter_with_metadata(root: Path) -> Iterator[tuple[ActivityFile, ActivityMetadata]]:
     for activity in iter_activity_files(root):
         yield activity, read_metadata(activity.data_type, activity.content)
 
@@ -24,9 +25,9 @@ def iter_with_metadata(root: Path) -> Iterator[Tuple[ActivityFile, ActivityMetad
 def exclusion_reason(
     activity: ActivityFile,
     metadata: ActivityMetadata,
-    before: Optional[date],
+    before: date | None,
     exclude_folders: Collection[str] = (),
-) -> Optional[str]:
+) -> str | None:
     if activity.is_inside(exclude_folders):
         return "excluded_folder"
     if metadata.is_activity is False:
@@ -54,8 +55,8 @@ class Importer:
     def run(
         self,
         root: Path,
-        before: Optional[date] = None,
-        limit: Optional[int] = None,
+        before: date | None = None,
+        limit: int | None = None,
         exclude_folders: Collection[str] = (),
     ) -> Counter:
         counts = Counter()
@@ -75,10 +76,13 @@ class Importer:
             processed += 1
             counts[result.status] += 1
             extra = result.activity_id or result.detail or ""
-            print(f"{metadata.day or 'unknown date'}  {activity.name}: {result.status} {extra}".rstrip(), flush=True)
+            print(
+                f"{metadata.day or 'unknown date'}  {activity.name}: {result.status} {extra}".rstrip(),
+                flush=True,
+            )
         return counts
 
-    def _process(self, activity: ActivityFile, previous: Optional[UploadResult]) -> UploadResult:
+    def _process(self, activity: ActivityFile, previous: UploadResult | None) -> UploadResult:
         if previous and previous.status == "pending":
             result = previous
         else:

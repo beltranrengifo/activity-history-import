@@ -7,9 +7,9 @@ import re
 import sys
 import zipfile
 import zlib
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Collection, Iterator, Optional
 
 DATA_TYPES = ("fit", "fit.gz", "gpx", "gpx.gz", "tcx", "tcx.gz")
 
@@ -26,7 +26,7 @@ class ActivityFile:
         return any(folder.lower() in parents for folder in folders)
 
 
-def data_type_for(name: str) -> Optional[str]:
+def data_type_for(name: str) -> str | None:
     return next((kind for kind in DATA_TYPES if name.lower().endswith("." + kind)), None)
 
 

@@ -8,7 +8,6 @@ import struct
 import zlib
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
-from typing import Optional
 
 FIT_EPOCH = datetime(1989, 12, 31, tzinfo=timezone.utc)
 FIT_ACTIVITY_TYPE = 4
@@ -23,8 +22,8 @@ XML_TIME = re.compile(rb"<(?:\w+:)?(?:Time|time|Id)>\s*(\d{4}-\d{2}-\d{2})T")
 @dataclass(frozen=True)
 class ActivityMetadata:
     # None means "could not tell"; such files are still uploaded.
-    is_activity: Optional[bool]
-    day: Optional[date]
+    is_activity: bool | None
+    day: date | None
 
 
 UNKNOWN = ActivityMetadata(None, None)
@@ -59,9 +58,7 @@ def _read_fit(content: bytes) -> ActivityMetadata:
             (message,) = struct.unpack_from(order + "H", content, position + 2)
             count = content[position + 4]
             position += 5
-            fields = [
-                (content[position + 3 * i], content[position + 3 * i + 1]) for i in range(count)
-            ]
+            fields = [(content[position + 3 * i], content[position + 3 * i + 1]) for i in range(count)]
             position += 3 * count
             developer_size = 0
             if header & 0x20:

@@ -6,7 +6,7 @@ import secrets
 import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from typing import Callable, Tuple
+from typing import Callable
 from urllib.parse import parse_qs, urlencode, urlparse
 
 import requests
@@ -19,7 +19,7 @@ CALLBACK_PATH = "/callback"
 
 
 class TokenManager:
-    def __init__(self, store, token_url: str, credentials: Callable[[], Tuple[str, str]], timeout: float):
+    def __init__(self, store, token_url: str, credentials: Callable[[], tuple[str, str]], timeout: float):
         self._store = store
         self._token_url = token_url
         self._credentials = credentials
@@ -30,20 +30,26 @@ class TokenManager:
         if self._tokens is None:
             self._tokens = self._store.load()
         if self._tokens is None:
-            raise AuthError("Not logged in. Run './garmin-to-strava login' first.")
+            raise AuthError("Not logged in. Run './activity-history-import login' first.")
         if self._tokens["expires_at"] < time.time() + REFRESH_MARGIN_SECONDS:
             self._request_tokens(
                 self._credentials(), grant_type="refresh_token", refresh_token=self._tokens["refresh_token"]
             )
         return self._tokens["access_token"]
 
-    def login(self, authorize_url: str, scope: str, port: int, wait_seconds: float,
-              open_browser: Callable[[str], object] = webbrowser.open) -> None:
+    def login(
+        self,
+        authorize_url: str,
+        scope: str,
+        port: int,
+        wait_seconds: float,
+        open_browser: Callable[[str], object] = webbrowser.open,
+    ) -> None:
         credentials = self._credentials()
         code = _authorize(authorize_url, credentials[0], scope, port, wait_seconds, open_browser)
         self._request_tokens(credentials, grant_type="authorization_code", code=code)
 
-    def _request_tokens(self, credentials: Tuple[str, str], **grant) -> None:
+    def _request_tokens(self, credentials: tuple[str, str], **grant) -> None:
         client_id, client_secret = credentials
         try:
             response = requests.post(
@@ -56,7 +62,7 @@ class TokenManager:
         if not response.ok:
             raise AuthError(
                 f"Strava refused the token request (HTTP {response.status_code}). "
-                "Check the credentials and run './garmin-to-strava login'."
+                "Check the credentials and run './activity-history-import login'."
             )
         body = response.json()
         # Strava rotates the refresh token and invalidates the old one: store it at once.
@@ -85,14 +91,20 @@ def _authorize(authorize_url, client_id, scope, port, wait_seconds, open_browser
 
     with HTTPServer(("localhost", port), CallbackHandler) as server:
         server.timeout = 1
-        url = authorize_url + "?" + urlencode({
-            "client_id": client_id,
-            "redirect_uri": f"http://localhost:{server.server_port}{CALLBACK_PATH}",
-            "response_type": "code",
-            "approval_prompt": "force",
-            "scope": scope,
-            "state": state,
-        })
+        url = (
+            authorize_url
+            + "?"
+            + urlencode(
+                {
+                    "client_id": client_id,
+                    "redirect_uri": f"http://localhost:{server.server_port}{CALLBACK_PATH}",
+                    "response_type": "code",
+                    "approval_prompt": "force",
+                    "scope": scope,
+                    "state": state,
+                }
+            )
+        )
         print(f"Authorize the app in your browser:\n{url}")
         open_browser(url)
         deadline = time.monotonic() + wait_seconds

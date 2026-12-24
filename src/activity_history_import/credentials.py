@@ -8,7 +8,7 @@ import os
 import shlex
 import subprocess
 import sys
-from typing import List, Mapping, Optional, Tuple
+from collections.abc import Mapping
 
 import keyring
 from keyring.errors import KeyringError, PasswordDeleteError
@@ -26,7 +26,7 @@ class KeychainStore:
         self._service = service
         self._account = account
 
-    def load(self) -> Optional[dict]:
+    def load(self) -> dict | None:
         try:
             value = keyring.get_password(self._service, self._account)
         except KeyringError as error:
@@ -61,10 +61,10 @@ class AppCredentials:
     def __init__(self, settings: Mapping[str, str], store: KeychainStore):
         self._settings = settings
         self._store = store
-        self._value: Optional[Tuple[str, str]] = None
+        self._value: tuple[str, str] | None = None
         self._typed = False
 
-    def get(self) -> Tuple[str, str]:
+    def get(self) -> tuple[str, str]:
         if self._value is None:
             self._value = self._find()
         return self._value
@@ -74,11 +74,19 @@ class AppCredentials:
         if self._typed and self._value:
             self._store.save({"client_id": self._value[0], "client_secret": self._value[1]})
 
-    def _find(self) -> Tuple[str, str]:
-        client_id = os.environ.get("STRAVA_CLIENT_ID")
-        client_secret = os.environ.get("STRAVA_CLIENT_SECRET")
-        if client_id and client_secret:
-            return client_id, client_secret
+    def are_available(self) -> bool:
+        """Whether some source other than typing them is set up."""
+        return bool(
+            _from_environment()
+            or self._settings["client_id_command"]
+            or self._settings["lastpass_entry"]
+            or self._store.load()
+        )
+
+    def _find(self) -> tuple[str, str]:
+        found = _from_environment()
+        if found:
+            return found
 
         id_command = self._settings["client_id_command"]
         secret_command = self._settings["client_secret_command"]
@@ -102,9 +110,11 @@ class AppCredentials:
             return saved["client_id"], saved["client_secret"]
         return self._prompt()
 
-    def _prompt(self) -> Tuple[str, str]:
+    def _prompt(self) -> tuple[str, str]:
         if not sys.stdin.isatty():
-            raise AuthError("No Strava app credentials found. Run './garmin-to-strava login' in your own terminal.")
+            raise AuthError(
+                "No Strava app credentials found. Run './activity-history-import login' in your own terminal."
+            )
         client_id = input("Strava Client ID: ").strip()
         client_secret = getpass.getpass("Strava Client Secret (hidden): ").strip()
         if not client_id or not client_secret:
@@ -113,7 +123,13 @@ class AppCredentials:
         return client_id, client_secret
 
 
-def _read_from_command(command: List[str], source: str) -> str:
+def _from_environment() -> tuple[str, str] | None:
+    client_id = os.environ.get("STRAVA_CLIENT_ID")
+    client_secret = os.environ.get("STRAVA_CLIENT_SECRET")
+    return (client_id, client_secret) if client_id and client_secret else None
+
+
+def _read_from_command(command: list[str], source: str) -> str:
     """Run a password manager. Its output is a secret, so it never reaches an error message."""
     try:
         # stderr is not captured: password managers use it to ask for unlocking.
