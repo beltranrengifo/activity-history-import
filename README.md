@@ -35,7 +35,7 @@ It installs what it needs inside the project folder, asks before uploading anyth
 
 - Python 3.9 or later.
 - A Strava subscription: Strava requires one to create an API app.
-- macOS. Linux, or Windows through WSL, should work but has not been tested yet.
+- macOS or Linux. Windows through WSL should work but has not been tested.
 - On Linux, a keychain service such as GNOME Keyring, to save the tokens.
 
 ## 1️⃣ Request your Garmin data
